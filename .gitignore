@@ -1,0 +1,81 @@
+# ---- Build directories ----
+/build/
+/build-debug/
+/build-release/
+/cmake-build-*/
+
+# ---- CMake generated files ----
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CTestTestfile.cmake
+Makefile
+install_manifest.txt
+compile_commands.json
+
+# ---- Ninja / Make output ----
+*.ninja
+.ninja_deps
+.ninja_log
+
+# ---- MSVC / Codeblocks / CLion / Unix make artifacts ----
+*.obj
+*.o
+*.lo
+*.la
+*.a
+*.lib
+*.exp
+*.pdb
+*.ilk
+*.dll
+*.so
+*.dylib
+
+# ---- Executables ----
+*.exe
+*.out
+*.app
+*.i*86
+*.x86_64
+*.elf
+
+# ---- LLVM artifacts ----
+*.ll
+*.bc
+*.opt.ll
+*.s
+
+# ---- Logs and temporary files ----
+*.log
+*.tmp
+*.temp
+
+# ---- VS Code ----
+.vscode/
+.vscode-ipynb/
+*.code-workspace
+
+# ---- OS Generated ----
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- Backup files ----
+*~
+*.bak
+*.swp
+*.swo
+
+# ---- Python (if using scripts/tools) ----
+__pycache__/
+*.pyc
+
+# ---- CCache (optional) ----
+.ccache/
+
+# ---- clangd / LSP ----
+.cache/
+.clangd/
+.clang-format
+.clang-tidy

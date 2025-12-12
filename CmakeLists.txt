@@ -1,0 +1,135 @@
+cmake_minimum_required(VERSION 3.16)
+project(navolang LANGUAGES CXX)
+
+# --------- Configuration ----------
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+# Option to enable/disable LLVM integration easily
+option(ENABLE_LLVM "Enable LLVM-based code generation" ON)
+
+# Where to put binaries
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+
+# -------------------------
+# Sources / Target layout
+# -------------------------
+# Core compiler sources (shared by navoc and tests)
+set(NAVOC_CORE_SOURCES
+  src/lexer.cpp
+  src/parser.cpp
+  src/diag.cpp
+  src/sema.cpp
+  src/symbol_table.cpp
+  # add any other core .cpp files here
+)
+
+# Public include directory for core headers
+set(NAVOC_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src)
+
+# CLI executable sources
+set(NAVOC_EXE_SOURCES
+  src/main.cpp
+  # codegen files (if present) will be linked when ENABLE_LLVM=ON
+)
+
+# Tests sources (small harness)
+set(TEST_SOURCES
+  tests/main.cpp
+  tests/lexer_tests.cpp
+  tests/parser_tests.cpp
+  # add more test sources as needed
+)
+
+# -------------------------
+# Build core library
+# -------------------------
+add_library(navoc_core STATIC ${NAVOC_CORE_SOURCES})
+target_include_directories(navoc_core PUBLIC ${NAVOC_INCLUDE_DIR})
+target_compile_features(navoc_core PUBLIC cxx_std_20)
+# propagate warnings / flags as needed
+if(MSVC)
+  target_compile_options(navoc_core PRIVATE /W4 /permissive-)
+else()
+  target_compile_options(navoc_core PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+# -------------------------
+# navoc executable
+# -------------------------
+add_executable(navoc ${NAVOC_EXE_SOURCES})
+target_link_libraries(navoc PRIVATE navoc_core)
+target_include_directories(navoc PRIVATE ${NAVOC_INCLUDE_DIR})
+set_target_properties(navoc PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+
+# If you have codegen (LLVM) source files, add them here and link when ENABLE_LLVM=ON
+# e.g. list them as CODEGEN_SOURCES and target_sources(navoc PRIVATE ${CODEGEN_SOURCES})
+set(CODEGEN_SOURCES
+   src/codegen/emit_llvm.cpp
+)
+
+# -------------------------
+# Tests executable
+# -------------------------
+add_executable(tests ${TEST_SOURCES})
+target_link_libraries(tests PRIVATE navoc_core)
+target_include_directories(tests PRIVATE ${NAVOC_INCLUDE_DIR} tests)
+set_target_properties(tests PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+
+enable_testing()
+add_test(NAME unit_tests COMMAND tests)
+
+# -------------------------
+# Optional: LLVM integration
+# -------------------------
+if(ENABLE_LLVM)
+  find_package(LLVM REQUIRED CONFIG)
+
+  message(STATUS "Found LLVM ${LLVM_PACKAGE_VERSION}")
+  message(STATUS "LLVM include dirs: ${LLVM_INCLUDE_DIRS}")
+  message(STATUS "LLVM libraries: ${LLVM_LIBRARY_DIRS}")
+
+  # Make LLVM include dirs available to targets that need them
+  # (modern LLVM CMake sets LLVM_INCLUDE_DIRS and LLVM_LIBS)
+  target_include_directories(navoc PRIVATE ${LLVM_INCLUDE_DIRS})
+  target_compile_definitions(navoc PRIVATE ${LLVM_DEFINITIONS})
+
+  # Map the LLVM components you intend to use to system libs
+  # Add or remove components as you need (core/support/nativecodegen/passes/etc.)
+  llvm_map_components_to_libnames(REQ_LLVM_LIBS
+    core
+    support
+    nativecodegen
+    native
+    analysis
+    irreader
+    passes
+  )
+
+  # Link the computed LLVM libs to the navoc executable only
+  target_link_libraries(navoc PRIVATE ${REQ_LLVM_LIBS})
+
+  # If your codegen sources were listed, add and link them now
+  if(CODEGEN_SOURCES)
+    target_sources(navoc PRIVATE ${CODEGEN_SOURCES})
+    target_include_directories(navoc PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/codegen)
+  endif()
+
+  # On Windows, LLVM may require additional definitions
+  if (WIN32)
+    # example: target_link_libraries(navoc PRIVATE Bcrypt)    # rarely needed
+  endif()
+else()
+  message(STATUS "LLVM integration disabled (ENABLE_LLVM=OFF). navoc will not link LLVM.")
+endif()
+
+# -------------------------
+# Installation / Extras
+# -------------------------
+install(TARGETS navoc DESTINATION bin)
+install(TARGETS tests DESTINATION bin)
+
+# Helpful message for users configuring the project
+message(STATUS "navolang: core sources = ${NAVOC_CORE_SOURCES}")
+message(STATUS "navolang: generator (ENABLE_LLVM) = ${ENABLE_LLVM}")
